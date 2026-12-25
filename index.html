@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Charles Leickert｜雪中老城街道</title>
+<style>
+  :root {
+    --glass-bg: rgba(24, 21, 19, 0.56);
+    --glass-bg-hover: rgba(42, 36, 31, 0.76);
+    --glass-border: rgba(245, 232, 210, 0.22);
+    --accent: #dfa962;
+    --accent-bg: rgba(223, 169, 98, 0.26);
+    --accent-border: rgba(235, 186, 118, 0.78);
+    --text: #f5efe4;
+    --muted: rgba(245, 239, 228, 0.76);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #c6bfb4;
+    font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, -apple-system, sans-serif;
+    color: var(--text);
+    user-select: none;
+  }
+  #scene-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    outline: none;
+    cursor: grab;
+  }
+  #scene-canvas:active { cursor: grabbing; }
+
+  .glass {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 8px 24px rgba(18, 14, 10, 0.28);
+  }
+
+  #title-card {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    z-index: 20;
+    padding: 10px 14px;
+    border-radius: 12px;
+    max-width: min(360px, calc(100vw - 24px));
+    transition: padding 0.2s ease, opacity 0.65s ease, transform 0.65s ease;
+  }
+  .title-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .mini-btn {
+    appearance: none;
+    border: 1px solid var(--glass-border);
+    background: rgba(255, 250, 240, 0.08);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    cursor: pointer;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .mini-btn:hover { background: rgba(255, 250, 240, 0.18); }
+  .intro-ui-hidden {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transform: translateY(8px);
+  }
+  #dock.intro-ui-hidden {
+    transform: translate(-50%, 10px);
+  }
+  #intro-prompt {
+    position: fixed;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 25;
+    padding: 6px 15px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+    color: #f3e4c6;
+    background: rgba(20, 17, 14, 0.72);
+    border: 1px solid rgba(223, 182, 108, 0.45);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    cursor: pointer;
+    transition: opacity 0.55s ease, background 0.2s ease;
+    white-space: nowrap;
+  }
+  #intro-prompt:hover {
+    background: rgba(42, 34, 24, 0.85);
+    border-color: rgba(235, 198, 128, 0.78);
+  }
+  #intro-prompt.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  #title-card h1 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.25;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  #title-sub {
+    margin: 4px 0 0;
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.3;
+  }
+  #ui-collapse-btn {
+    appearance: none;
+    border: 1px solid var(--glass-border);
+    background: rgba(255, 250, 240, 0.08);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  #ui-collapse-btn:hover { background: rgba(255, 250, 240, 0.16); }
+  #title-card.collapsed #title-sub { display: none; }
+  #title-card.collapsed { padding: 7px 10px; }
+
+  #dock {
+    position: fixed;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: 14px;
+    max-width: calc(100vw - 16px);
+    overflow-x: auto;
+    scrollbar-width: none;
+    transition: opacity 0.65s ease, transform 0.65s ease;
+  }
+  #dock::-webkit-scrollbar { display: none; }
+  #dock.collapsed { display: none; }
+
+  .dock-group {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .dock-divider {
+    width: 1px;
+    height: 22px;
+    background: rgba(245, 232, 210, 0.24);
+    flex-shrink: 0;
+    margin: 0 2px;
+  }
+
+  .ctrl-btn {
+    appearance: none;
+    border: 1px solid rgba(245, 232, 210, 0.18);
+    background: rgba(255, 248, 236, 0.07);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    padding: 0 11px;
+    min-height: 36px;
+    border-radius: 9px;
+    cursor: pointer;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+  }
+  .ctrl-btn:hover {
+    background: var(--glass-bg-hover);
+    border-color: rgba(245, 232, 210, 0.36);
+  }
+  .ctrl-btn:active { transform: scale(0.97); }
+  .ctrl-btn.active,
+  .ctrl-btn[aria-pressed="true"] {
+    background: var(--accent-bg);
+    border-color: var(--accent-border);
+    color: #fff8ea;
+  }
+
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: rgba(245, 239, 228, 0.36);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    transition: background 0.18s ease, box-shadow 0.18s ease;
+  }
+  .ctrl-btn[aria-pressed="true"] .dot {
+    background: #f0b96c;
+    border-color: #ffe3b3;
+    box-shadow: 0 0 6px rgba(240, 185, 108, 0.85);
+  }
+
+  #hint {
+    position: fixed;
+    right: 12px;
+    bottom: 62px;
+    z-index: 15;
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-size: 11px;
+    color: var(--muted);
+    pointer-events: none;
+    transition: opacity 0.65s ease;
+  }
+
+  @media (max-width: 767px) {
+    #title-card { top: 8px; left: 8px; padding: 7px 10px; }
+    #title-card h1 { font-size: 12.5px; }
+    #title-sub { font-size: 10px; }
+    #hint { display: none; }
+    #dock {
+      bottom: 8px;
+      left: 8px;
+      right: 8px;
+      transform: none;
+      max-width: none;
+      flex-wrap: wrap;
+      justify-content: center;
+      padding: 6px;
+      gap: 4px;
+    }
+    #dock.intro-ui-hidden { transform: translateY(10px); }
+    .dock-divider { display: none; }
+    .ctrl-btn { font-size: 11.5px; padding: 0 9px; min-height: 36px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene-canvas" aria-label="Charles Leickert 雪中老城街道 3D 場景"></canvas>
+
+<header id="title-card" class="glass">
+  <div class="title-row">
+    <h1>Charles Leickert｜雪中老城街道</h1>
+    <div class="title-actions">
+      <button id="replay-intro-btn" class="mini-btn" type="button" title="重播畫框開場進入動畫">重播開場</button>
+      <button id="ui-collapse-btn" class="mini-btn" type="button" aria-expanded="true" title="收合或展開介面">收合</button>
+    </div>
+  </div>
+  <p id="title-sub">荷蘭冬日老城街景・程序化貼圖 3D 模型</p>
+</header>
+
+<button id="intro-prompt" type="button" class="hidden">進入畫中世界 →</button>
+
+<div id="hint" class="glass">拖曳旋轉・滾輪縮放・右鍵平移</div>
+
+<nav id="dock" class="glass" aria-label="視角與場景控制">
+  <div class="dock-group" role="group" aria-label="視角預設">
+    <button class="ctrl-btn active" type="button" data-view="painting">畫作視角</button>
+    <button class="ctrl-btn" type="button" data-view="panorama">全景</button>
+    <button class="ctrl-btn" type="button" data-view="arch">拱門特寫</button>
+    <button class="ctrl-btn" type="button" data-view="sled">雪橇前景</button>
+    <button class="ctrl-btn" type="button" data-view="church">教堂尖塔</button>
+  </div>
+  <div class="dock-divider" aria-hidden="true"></div>
+  <div class="dock-group" role="group" aria-label="場景開關">
+    <button class="ctrl-btn" type="button" data-toggle="autoRotate" aria-pressed="false"><span class="dot"></span>自動旋轉</button>
+    <button class="ctrl-btn" type="button" data-toggle="snow" aria-pressed="false"><span class="dot"></span>下雪</button>
+    <button class="ctrl-btn" type="button" data-toggle="anim" aria-pressed="true"><span class="dot"></span>人物動畫</button>
+  </div>
+</nav>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="./textures.js"></script>
+<script src="./buildings.js"></script>
+<script src="./figures_props.js"></script>
+<script src="./gallery_frame.js"></script>
+<script src="./main.js"></script>
+</body>
+</html>
